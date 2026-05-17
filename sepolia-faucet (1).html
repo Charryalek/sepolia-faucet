@@ -1,0 +1,617 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Sepolia Faucet · Test ETH On Demand</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;700;800&display=swap" rel="stylesheet">
+  <style>
+    /* ── Reset & Base ── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:       #060a14;
+      --surface:  #0d1525;
+      --border:   #1a2a4a;
+      --accent:   #00d4ff;
+      --accent2:  #7b61ff;
+      --green:    #00ffaa;
+      --red:      #ff4d6d;
+      --text:     #e2eaf8;
+      --muted:    #5a7090;
+      --glow:     0 0 40px rgba(0,212,255,.25);
+    }
+
+    html, body {
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Syne', sans-serif;
+      overflow-x: hidden;
+    }
+
+    /* ── Background grid ── */
+    body::before {
+      content: '';
+      position: fixed; inset: 0; z-index: 0;
+      background-image:
+        linear-gradient(rgba(0,212,255,.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0,212,255,.04) 1px, transparent 1px);
+      background-size: 48px 48px;
+      pointer-events: none;
+    }
+
+    /* ── Floating orbs ── */
+    .orb {
+      position: fixed; border-radius: 50%; filter: blur(80px);
+      pointer-events: none; z-index: 0; opacity: .35;
+      animation: drift 18s ease-in-out infinite alternate;
+    }
+    .orb-1 { width: 520px; height: 520px; background: #00d4ff22; top: -160px; left: -120px; animation-delay: 0s; }
+    .orb-2 { width: 400px; height: 400px; background: #7b61ff22; bottom: -100px; right: -80px;  animation-delay: -7s; }
+    .orb-3 { width: 280px; height: 280px; background: #00ffaa18; top: 40%;   left: 55%;        animation-delay: -3s; }
+
+    @keyframes drift {
+      from { transform: translate(0,0) scale(1); }
+      to   { transform: translate(30px, 40px) scale(1.08); }
+    }
+
+    /* ── Layout ── */
+    .page {
+      position: relative; z-index: 1;
+      min-height: 100vh;
+      display: flex; flex-direction: column;
+      align-items: center;
+    }
+
+    /* ── Top bar ── */
+    header {
+      width: 100%; max-width: 900px;
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 28px 32px 0;
+    }
+    .logo {
+      font-family: 'Space Mono', monospace;
+      font-size: .85rem; letter-spacing: .12em;
+      color: var(--accent); text-transform: uppercase;
+    }
+    .logo span { color: var(--muted); }
+
+    #connectBtn {
+      font-family: 'Space Mono', monospace;
+      font-size: .8rem; letter-spacing: .08em;
+      padding: 10px 22px;
+      border: 1px solid var(--accent);
+      border-radius: 6px;
+      background: transparent;
+      color: var(--accent);
+      cursor: pointer;
+      transition: background .2s, box-shadow .2s;
+    }
+    #connectBtn:hover { background: rgba(0,212,255,.1); box-shadow: var(--glow); }
+    #connectBtn.connected { border-color: var(--green); color: var(--green); }
+
+    /* ── Hero ── */
+    .hero {
+      flex: 1;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      text-align: center;
+      padding: 60px 24px 40px;
+      gap: 20px;
+    }
+
+    .tag {
+      font-family: 'Space Mono', monospace;
+      font-size: .72rem; letter-spacing: .2em; text-transform: uppercase;
+      color: var(--accent2);
+      border: 1px solid rgba(123,97,255,.35);
+      padding: 5px 14px; border-radius: 20px;
+      background: rgba(123,97,255,.07);
+    }
+
+    h1 {
+      font-size: clamp(2.6rem, 7vw, 5rem);
+      font-weight: 800; line-height: 1.05;
+      letter-spacing: -.02em;
+    }
+    h1 .accent-word { color: var(--accent); }
+    h1 .accent2-word { color: var(--accent2); }
+
+    .subtitle {
+      max-width: 520px;
+      font-size: 1.05rem; font-weight: 400;
+      color: var(--muted); line-height: 1.7;
+    }
+
+    /* ── Faucet card ── */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 40px 44px;
+      max-width: 460px; width: 100%;
+      box-shadow: 0 8px 60px rgba(0,0,0,.5);
+      display: flex; flex-direction: column;
+      align-items: center; gap: 24px;
+    }
+
+    .drip-amount {
+      font-family: 'Space Mono', monospace;
+      font-size: 2.6rem; font-weight: 700;
+      color: var(--accent);
+      text-shadow: 0 0 24px rgba(0,212,255,.5);
+      line-height: 1;
+    }
+    .drip-label {
+      font-size: .8rem; letter-spacing: .15em; text-transform: uppercase;
+      color: var(--muted); margin-top: -14px;
+    }
+
+    /* ── Main drip button ── */
+    #dripBtn {
+      width: 100%;
+      padding: 18px;
+      font-family: 'Syne', sans-serif;
+      font-size: 1.1rem; font-weight: 700; letter-spacing: .04em;
+      border: none; border-radius: 12px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      color: #fff;
+      cursor: pointer;
+      position: relative; overflow: hidden;
+      transition: transform .15s, box-shadow .2s, opacity .2s;
+      box-shadow: 0 4px 30px rgba(0,212,255,.3), 0 4px 30px rgba(123,97,255,.2);
+    }
+    #dripBtn:hover:not(:disabled) {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 40px rgba(0,212,255,.45), 0 8px 40px rgba(123,97,255,.35);
+    }
+    #dripBtn:active:not(:disabled) { transform: translateY(0); }
+    #dripBtn:disabled { opacity: .45; cursor: not-allowed; }
+
+    /* ripple */
+    #dripBtn .ripple {
+      position: absolute; border-radius: 50%;
+      background: rgba(255,255,255,.3);
+      transform: scale(0); animation: ripple .55s linear;
+      pointer-events: none;
+    }
+    @keyframes ripple {
+      to { transform: scale(4); opacity: 0; }
+    }
+
+    /* spinner inside button */
+    .spinner {
+      display: inline-block; width: 16px; height: 16px;
+      border: 2px solid rgba(255,255,255,.3);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin .7s linear infinite;
+      vertical-align: middle; margin-right: 8px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Status message ── */
+    #status {
+      min-height: 24px;
+      font-family: 'Space Mono', monospace;
+      font-size: .78rem; line-height: 1.5;
+      text-align: center; color: var(--muted);
+      word-break: break-all;
+    }
+    #status.success { color: var(--green); }
+    #status.error   { color: var(--red); }
+    #status.info    { color: var(--accent); }
+
+    /* ── Cooldown bar ── */
+    .cooldown-wrap { width: 100%; }
+    .cooldown-label {
+      display: flex; justify-content: space-between;
+      font-family: 'Space Mono', monospace;
+      font-size: .7rem; color: var(--muted);
+      margin-bottom: 6px;
+    }
+    .bar-bg {
+      width: 100%; height: 4px; border-radius: 4px;
+      background: var(--border);
+      overflow: hidden;
+    }
+    .bar-fill {
+      height: 100%; border-radius: 4px;
+      background: linear-gradient(90deg, var(--accent), var(--accent2));
+      transition: width .5s ease;
+      width: 0%;
+    }
+
+    /* ── Why section ── */
+    .why {
+      width: 100%; max-width: 860px;
+      padding: 20px 32px 70px;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 18px;
+    }
+
+    .why-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 24px 22px;
+      transition: border-color .2s, box-shadow .2s;
+    }
+    .why-card:hover {
+      border-color: rgba(0,212,255,.35);
+      box-shadow: 0 4px 24px rgba(0,212,255,.08);
+    }
+    .why-icon { font-size: 1.8rem; margin-bottom: 10px; }
+    .why-title {
+      font-size: .9rem; font-weight: 700; letter-spacing: .04em;
+      margin-bottom: 8px;
+    }
+    .why-body { font-size: .82rem; color: var(--muted); line-height: 1.65; }
+
+    /* ── Footer ── */
+    footer {
+      position: relative; z-index: 1;
+      padding: 16px 32px;
+      font-family: 'Space Mono', monospace;
+      font-size: .68rem; color: var(--muted);
+      text-align: center; letter-spacing: .06em;
+    }
+    footer a { color: var(--accent); text-decoration: none; }
+
+    /* ── Toast ── */
+    #toast {
+      position: fixed; bottom: 32px; left: 50%; transform: translateX(-50%) translateY(80px);
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 10px; padding: 12px 22px;
+      font-family: 'Space Mono', monospace; font-size: .78rem;
+      box-shadow: 0 8px 32px rgba(0,0,0,.5);
+      transition: transform .35s cubic-bezier(.34,1.56,.64,1), opacity .3s;
+      opacity: 0; pointer-events: none; white-space: nowrap;
+      z-index: 999;
+    }
+    #toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+  </style>
+</head>
+<body>
+
+<!-- Ambient orbs -->
+<div class="orb orb-1"></div>
+<div class="orb orb-2"></div>
+<div class="orb orb-3"></div>
+
+<div class="page">
+
+  <!-- Header -->
+  <header>
+    <div class="logo">Sepolia<span>/</span>Faucet</div>
+    <button id="connectBtn" onclick="connectWallet()">Connect Wallet</button>
+  </header>
+
+  <!-- Hero + Faucet Card -->
+  <section class="hero">
+    <div class="tag">Sepolia Testnet · Chain ID 11155111</div>
+
+    <h1>
+      Free <span class="accent-word">Test ETH</span><br>
+      No <span class="accent2-word">Strings</span> Attached
+    </h1>
+
+    <p class="subtitle">
+      Build, test, and break things with real Ethereum tooling —
+      without spending a single real wei. One drip every 24 hours, right to your wallet.
+    </p>
+
+    <!-- Card -->
+    <div class="card">
+      <div class="drip-amount">0.05 ETH</div>
+      <div class="drip-label">per drip · 24 h cooldown</div>
+
+      <button id="dripBtn" onclick="requestDrip()">
+        🚰 &nbsp;Request Test ETH
+      </button>
+
+      <div id="status">Connect your wallet to begin.</div>
+
+      <div class="cooldown-wrap" id="cooldownWrap" style="display:none">
+        <div class="cooldown-label">
+          <span>Cooldown</span>
+          <span id="cooldownTimer">—</span>
+        </div>
+        <div class="bar-bg"><div class="bar-fill" id="barFill"></div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Why section -->
+  <section class="why">
+    <div class="why-card">
+      <div class="why-icon">🧪</div>
+      <div class="why-title">Test for Free</div>
+      <div class="why-body">
+        Deploying contracts costs gas. On Sepolia, gas is worthless — so you can experiment
+        with smart contracts, NFTs, DeFi logic, and more without financial risk.
+      </div>
+    </div>
+    <div class="why-card">
+      <div class="why-icon">⚡</div>
+      <div class="why-title">Instant Drip</div>
+      <div class="why-body">
+        Funds land in your wallet within seconds. The faucet is on-chain — no backend, no account, no email.
+        Just connect MetaMask and click once.
+      </div>
+    </div>
+    <div class="why-card">
+      <div class="why-icon">🛡️</div>
+      <div class="why-title">Anti-Abuse Cooldown</div>
+      <div class="why-body">
+        Each wallet is limited to one drip every 24 hours, enforced entirely on-chain.
+        This keeps the faucet funded and fair for everyone building on Sepolia.
+      </div>
+    </div>
+    <div class="why-card">
+      <div class="why-icon">🌐</div>
+      <div class="why-title">Why Sepolia?</div>
+      <div class="why-body">
+        Sepolia is Ethereum's official long-term testnet — the closest environment to mainnet.
+        Tools, explorers, and bridges all support it, making it the best place to ship before mainnet.
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    Smart contract deployed on Sepolia · Powered by <a href="https://sepolia.etherscan.io" target="_blank">Etherscan</a> ·
+    Not financial advice · Test ETH has no real value
+  </footer>
+</div>
+
+<div id="toast"></div>
+
+<script>
+  // ── CONFIG ──────────────────────────────────────────────
+  // Replace with your deployed contract address after deploying SepoliaFaucet.sol
+  const CONTRACT_ADDRESS = "0xYourDeployedContractAddressHere";
+
+  const ABI = [
+    "function requestDrip() external",
+    "function timeUntilNextDrip(address addr) external view returns (uint256)",
+    "function balance() external view returns (uint256)",
+    "function dripAmount() external view returns (uint256)",
+    "function cooldown() external view returns (uint256)"
+  ];
+
+  const SEPOLIA_CHAIN_ID = "0xaa36a7"; // 11155111
+
+  // ── State ────────────────────────────────────────────────
+  let provider, signer, contract, userAddress;
+  let cooldownTotal = 86400; // 24 h default — updated from contract
+  let cooldownRemaining = 0;
+  let cooldownInterval = null;
+
+  // ── DOM refs ─────────────────────────────────────────────
+  const connectBtn     = document.getElementById("connectBtn");
+  const dripBtn        = document.getElementById("dripBtn");
+  const statusEl       = document.getElementById("status");
+  const cooldownWrap   = document.getElementById("cooldownWrap");
+  const cooldownTimer  = document.getElementById("cooldownTimer");
+  const barFill        = document.getElementById("barFill");
+  const toastEl        = document.getElementById("toast");
+
+  // ── Helpers ──────────────────────────────────────────────
+  function setStatus(msg, type = "") {
+    statusEl.textContent = msg;
+    statusEl.className = type;
+  }
+
+  function showToast(msg, duration = 3500) {
+    toastEl.textContent = msg;
+    toastEl.classList.add("show");
+    setTimeout(() => toastEl.classList.remove("show"), duration);
+  }
+
+  function shortAddr(addr) {
+    return addr.slice(0, 6) + "…" + addr.slice(-4);
+  }
+
+  function formatSeconds(s) {
+    if (s <= 0) return "Ready!";
+    const h = Math.floor(s / 3600);
+    const m = Math.floor((s % 3600) / 60);
+    const sec = s % 60;
+    return [h, m, sec].map(n => String(n).padStart(2, "0")).join(":");
+  }
+
+  function addRipple(btn, e) {
+    const rect = btn.getBoundingClientRect();
+    const size = Math.max(rect.width, rect.height) * 2;
+    const ripple = document.createElement("span");
+    ripple.className = "ripple";
+    ripple.style.cssText = `width:${size}px;height:${size}px;left:${e.clientX - rect.left - size/2}px;top:${e.clientY - rect.top - size/2}px`;
+    btn.appendChild(ripple);
+    setTimeout(() => ripple.remove(), 600);
+  }
+
+  dripBtn.addEventListener("click", e => { if (!dripBtn.disabled) addRipple(dripBtn, e); });
+
+  // ── Cooldown ticker ──────────────────────────────────────
+  function startCooldownTicker(secondsLeft) {
+    clearInterval(cooldownInterval);
+    cooldownRemaining = secondsLeft;
+    cooldownWrap.style.display = "block";
+
+    if (secondsLeft <= 0) {
+      cooldownTimer.textContent = "Ready!";
+      barFill.style.width = "100%";
+      dripBtn.disabled = false;
+      setStatus("You're eligible for a drip. Hit the button!");
+      return;
+    }
+
+    dripBtn.disabled = true;
+    updateBar();
+
+    cooldownInterval = setInterval(() => {
+      cooldownRemaining--;
+      updateBar();
+      if (cooldownRemaining <= 0) {
+        clearInterval(cooldownInterval);
+        cooldownTimer.textContent = "Ready!";
+        barFill.style.width = "100%";
+        dripBtn.disabled = false;
+        setStatus("Cooldown complete — you can drip again!", "success");
+        showToast("🚰 Cooldown done! Claim your test ETH.");
+      }
+    }, 1000);
+  }
+
+  function updateBar() {
+    const elapsed  = cooldownTotal - cooldownRemaining;
+    const pct      = Math.min(100, (elapsed / cooldownTotal) * 100);
+    barFill.style.width = pct + "%";
+    cooldownTimer.textContent = formatSeconds(cooldownRemaining);
+  }
+
+  // ── Connect wallet ────────────────────────────────────────
+  async function connectWallet() {
+    if (!window.ethereum) {
+      showToast("⚠️ MetaMask not detected. Please install it.");
+      return;
+    }
+
+    try {
+      // Request accounts
+      const accounts = await window.ethereum.request({ method: "eth_requestAccounts" });
+      userAddress = accounts[0];
+
+      // Switch to Sepolia if needed
+      const chainId = await window.ethereum.request({ method: "eth_chainId" });
+      if (chainId !== SEPOLIA_CHAIN_ID) {
+        try {
+          await window.ethereum.request({
+            method: "wallet_switchEthereumChain",
+            params: [{ chainId: SEPOLIA_CHAIN_ID }]
+          });
+        } catch (switchErr) {
+          if (switchErr.code === 4902) {
+            await window.ethereum.request({
+              method: "wallet_addEthereumChain",
+              params: [{
+                chainId: SEPOLIA_CHAIN_ID,
+                chainName: "Sepolia Testnet",
+                nativeCurrency: { name: "SepoliaETH", symbol: "ETH", decimals: 18 },
+                rpcUrls: ["https://rpc.sepolia.org"],
+                blockExplorerUrls: ["https://sepolia.etherscan.io"]
+              }]
+            });
+          } else {
+            throw switchErr;
+          }
+        }
+      }
+
+      // Setup ethers (loaded via CDN below)
+      provider = new ethers.BrowserProvider(window.ethereum);
+      signer   = await provider.getSigner();
+      contract = new ethers.Contract(CONTRACT_ADDRESS, ABI, signer);
+
+      connectBtn.textContent = shortAddr(userAddress);
+      connectBtn.classList.add("connected");
+      dripBtn.disabled = false;
+
+      setStatus(`Connected as ${shortAddr(userAddress)}`, "info");
+      showToast(`✅ Connected: ${shortAddr(userAddress)}`);
+
+      await refreshCooldown();
+
+    } catch (err) {
+      console.error(err);
+      setStatus("Connection failed: " + (err.message || err), "error");
+    }
+  }
+
+  // ── Refresh cooldown from chain ───────────────────────────
+  async function refreshCooldown() {
+    if (!contract || !userAddress) return;
+    try {
+      const [remaining, total] = await Promise.all([
+        contract.timeUntilNextDrip(userAddress),
+        contract.cooldown()
+      ]);
+      cooldownTotal     = Number(total);
+      cooldownRemaining = Number(remaining);
+      startCooldownTicker(cooldownRemaining);
+    } catch (e) {
+      console.warn("Could not fetch cooldown:", e);
+    }
+  }
+
+  // ── Request drip ─────────────────────────────────────────
+  async function requestDrip() {
+    if (!signer) {
+      showToast("👆 Connect your wallet first.");
+      return;
+    }
+
+    dripBtn.disabled = true;
+    dripBtn.innerHTML = `<span class="spinner"></span>Sending transaction…`;
+    setStatus("Waiting for wallet confirmation…", "info");
+
+    try {
+      const tx = await contract.requestDrip();
+      setStatus(`TX submitted: ${tx.hash.slice(0, 18)}…`, "info");
+
+      const receipt = await tx.wait();
+
+      dripBtn.innerHTML = `🚰 &nbsp;Request Test ETH`;
+      setStatus(`✅ 0.05 ETH sent! TX: ${receipt.hash.slice(0, 18)}…`, "success");
+      showToast("🎉 0.05 Sepolia ETH is on its way!");
+
+      await refreshCooldown(); // will disable button + start countdown
+
+    } catch (err) {
+      dripBtn.innerHTML = `🚰 &nbsp;Request Test ETH`;
+      console.error(err);
+
+      const msg = err?.reason || err?.data?.message || err?.message || "Unknown error";
+      if (msg.includes("CooldownNotElapsed")) {
+        setStatus("⏳ Cooldown not elapsed yet. Check the timer.", "error");
+        await refreshCooldown();
+      } else if (msg.includes("InsufficientFaucetBalance")) {
+        setStatus("💸 Faucet is dry. Please check back later.", "error");
+        dripBtn.disabled = false;
+      } else {
+        setStatus("Error: " + msg.slice(0, 80), "error");
+        dripBtn.disabled = false;
+      }
+    }
+  }
+
+  // ── Account / chain change listeners ─────────────────────
+  if (window.ethereum) {
+    window.ethereum.on("accountsChanged", accs => {
+      if (accs.length === 0) {
+        connectBtn.textContent = "Connect Wallet";
+        connectBtn.classList.remove("connected");
+        setStatus("Wallet disconnected.");
+        userAddress = null; signer = null; contract = null;
+        clearInterval(cooldownInterval);
+        cooldownWrap.style.display = "none";
+        dripBtn.disabled = false;
+      } else {
+        location.reload();
+      }
+    });
+    window.ethereum.on("chainChanged", () => location.reload());
+  }
+
+  // ── Disable drip until connected ──────────────────────────
+  dripBtn.disabled = true;
+</script>
+
+<!-- ethers.js v6 via CDN -->
+<script src="https://cdn.jsdelivr.net/npm/ethers@6.7.1/dist/ethers.umd.min.js"></script>
+
+</body>
+</html>
